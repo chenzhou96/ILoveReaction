@@ -5,8 +5,8 @@ import chemical_config
 class ChemicalReactionGUI:
     def __init__(self, root):
         self.root = root
-        self.root.title("我爱投反应V1.0 for XWJ GCY LH LSZ")
-        self.root.geometry("900x800")
+        self.root.title("我爱投反应V1.1 for XWJ GCY LH LSZ")
+        self.root.geometry("650x800")
 
         # 设置窗口图标
         self.set_window_icon()
@@ -57,6 +57,7 @@ class ChemicalReactionGUI:
         self.main_final_unit = tk.StringVar(value="mg/mL")
         self.main_reaction_ratio = tk.StringVar(value="1")
         self.main_storage_volume = tk.StringVar()
+        self.main_storage_volume_unit = tk.StringVar(value="mL")
         
         # 副底物变量
         self.secondary_name = tk.StringVar(value="副底物")
@@ -68,6 +69,7 @@ class ChemicalReactionGUI:
         self.secondary_final_unit = tk.StringVar(value="mM")
         self.secondary_reaction_ratio = tk.StringVar()
         self.secondary_storage_volume = tk.StringVar()
+        self.secondary_storage_volume_unit = tk.StringVar(value="mL")
         
         # 反应参数
         self.reaction_volume = tk.StringVar()
@@ -81,9 +83,9 @@ class ChemicalReactionGUI:
         row = 0
         
         # 标题
-        title_label = ttk.Label(parent, text="我爱投反应V1.0", font=("Arial", 16, "bold"))
-        title_label.grid(row=row, column=0, columnspan=4, pady=(0, 20))
-        row += 1
+        # title_label = ttk.Label(parent, text="我爱投反应V1.0", font=("Arial", 16, "bold"))
+        # title_label.grid(row=row, column=0, columnspan=4, pady=(0, 20))
+        # row += 1
         
         # 主底物参数
         main_frame = ttk.LabelFrame(parent, text="主底物参数", padding="10")
@@ -153,6 +155,7 @@ class ChemicalReactionGUI:
             final_conc_var = self.main_final_conc
             final_unit_var = self.main_final_unit
             ratio_var = self.main_reaction_ratio
+            storage_volume_var = self.main_storage_volume
         else:
             name_var = self.secondary_name
             mw_var = self.secondary_mw
@@ -162,6 +165,7 @@ class ChemicalReactionGUI:
             final_conc_var = self.secondary_final_conc
             final_unit_var = self.secondary_final_unit
             ratio_var = self.secondary_reaction_ratio
+            storage_volume_var = self.secondary_storage_volume
         
         # 名称（单独占一行）
         ttk.Label(parent, text="名称:").grid(row=start_row, column=0, sticky=tk.W, padx=(0, 10))
@@ -185,18 +189,27 @@ class ChemicalReactionGUI:
         storage_combo = ttk.Combobox(parent, textvariable=storage_unit_var, values=storage_units, width=10, state="readonly")
         storage_combo.grid(row=start_row+2, column=2, sticky=tk.W)
         
-        # 目标浓度
-        ttk.Label(parent, text="目标浓度:").grid(row=start_row+2, column=3, sticky=tk.W, padx=(20, 10))
+        # 实际反应浓度
+        ttk.Label(parent, text="实际反应浓度:").grid(row=start_row+2, column=3, sticky=tk.W, padx=(20, 10))
         ttk.Entry(parent, textvariable=final_conc_var, width=15).grid(row=start_row+2, column=4, sticky=tk.W)
         
-        # 目标浓度单位下拉菜单
+        # 实际反应浓度单位下拉菜单
         final_combo = ttk.Combobox(parent, textvariable=final_unit_var, values=storage_units, width=10, state="readonly")
         final_combo.grid(row=start_row+2, column=5, sticky=tk.W)
         
+        # 母液体积
+        ttk.Label(parent, text="母液体积:").grid(row=start_row+3, column=0, sticky=tk.W, padx=(0, 10))
+        ttk.Entry(parent, textvariable=storage_volume_var, width=15).grid(row=start_row+3, column=1, sticky=tk.W)
+        
+        # 母液体积单位下拉菜单
+        volume_units = ["L", "mL", "uL", "nL", "pL"]
+        volume_combo = ttk.Combobox(parent, textvariable=self.main_storage_volume_unit if prefix == "main" else self.secondary_storage_volume_unit, values=volume_units, width=8, state="readonly")
+        volume_combo.grid(row=start_row+3, column=2, sticky=tk.W, padx=(5, 20))
+
         # 反应投料比
-        ttk.Label(parent, text="反应投料比:").grid(row=start_row+3, column=0, sticky=tk.W, padx=(0, 10))
-        ttk.Entry(parent, textvariable=ratio_var, width=15).grid(row=start_row+3, column=1, sticky=tk.W)
-    
+        ttk.Label(parent, text="反应投料比:").grid(row=start_row+3, column=3, sticky=tk.W, padx=(20, 10))
+        ttk.Entry(parent, textvariable=ratio_var, width=15).grid(row=start_row+3, column=4, sticky=tk.W)
+
     def get_unit_coefficient(self, unit):
         """根据单位获取单位转换系数"""
         mass_units = {
@@ -342,6 +355,8 @@ class ChemicalReactionGUI:
             main_ratio = float(self.main_reaction_ratio.get()) if self.main_reaction_ratio.get().strip() else None
             main_storage_unit = self.main_storage_unit.get()
             main_final_unit = self.main_final_unit.get()
+            main_storage_volume_val = float(self.main_storage_volume.get()) if self.main_storage_volume.get().strip() else None
+            main_storage_volume = self.convert_volume_to_ml(main_storage_volume_val, self.main_storage_volume_unit.get()) if main_storage_volume_val is not None else None
             
             # 获取副底物参数
             secondary_name = self.secondary_name.get()
@@ -352,6 +367,8 @@ class ChemicalReactionGUI:
             secondary_ratio = float(self.secondary_reaction_ratio.get()) if self.secondary_reaction_ratio.get().strip() else None
             secondary_storage_unit = self.secondary_storage_unit.get()
             secondary_final_unit = self.secondary_final_unit.get()
+            secondary_storage_volume_val = float(self.secondary_storage_volume.get()) if self.secondary_storage_volume.get().strip() else None
+            secondary_storage_volume = self.convert_volume_to_ml(secondary_storage_volume_val, self.secondary_storage_volume_unit.get()) if secondary_storage_volume_val is not None else None
             
             # 获取反应参数
             reaction_vol_val = float(self.reaction_volume.get()) if self.reaction_volume.get().strip() else None
@@ -404,6 +421,7 @@ class ChemicalReactionGUI:
                 storage_conc_mass=main_storage_conc_mass,
                 name=main_name,
                 molecular_weight=main_mw,
+                storage_conc_volume=main_storage_volume,
                 final_conc_molar=main_final_conc_molar,
                 final_conc_mass=main_final_conc_mass,
                 reaction_ratio=main_ratio
@@ -415,6 +433,7 @@ class ChemicalReactionGUI:
                 storage_conc_mass=secondary_storage_conc_mass,
                 name=secondary_name,
                 molecular_weight=secondary_mw,
+                storage_conc_volume=secondary_storage_volume,
                 final_conc_molar=secondary_final_conc_molar,
                 final_conc_mass=secondary_final_conc_mass,
                 reaction_ratio=secondary_ratio
@@ -429,7 +448,21 @@ class ChemicalReactionGUI:
             )
             
             # 显示所有Chemical类参数
-            result_text = f"计算结果:\n\n"
+            result_text = f"计算结果:\n"
+
+            if (reaction.substrate_main.storage_conc_volume + reaction.substrate_secondary.storage_conc_volume) > reaction.reaction_volume:
+                result_text += f"\n  母液浓度不够，无法满足反应需求!!!实际反应体积和浓度已修正!!!\n\n"
+                reaction.reaction_volume = reaction.substrate_main.storage_conc_volume + reaction.substrate_secondary.storage_conc_volume
+                if reaction.substrate_main.final_conc_mass is not None:
+                    reaction.substrate_main.final_conc_mass = reaction.substrate_main.storage_conc_mass * reaction.substrate_main.storage_conc_volume / reaction.reaction_volume
+                if reaction.substrate_main.final_conc_molar is not None:
+                    reaction.substrate_main.final_conc_molar = reaction.substrate_main.storage_conc_molar * reaction.substrate_main.storage_conc_volume / reaction.reaction_volume
+                if reaction.substrate_secondary.final_conc_mass is not None:
+                    reaction.substrate_secondary.final_conc_mass = reaction.substrate_secondary.storage_conc_mass * reaction.substrate_secondary.storage_conc_volume / reaction.reaction_volume
+                if reaction.substrate_secondary.final_conc_molar is not None:
+                    reaction.substrate_secondary.final_conc_molar = reaction.substrate_secondary.storage_conc_molar * reaction.substrate_secondary.storage_conc_volume / reaction.reaction_volume
+            else:
+                result_text += f"\n  {main_name}的母液占总体积{reaction.substrate_main.storage_conc_volume / reaction.reaction_volume * 100:.2f}%, {secondary_name}的母液占总体积{reaction.substrate_secondary.storage_conc_volume / reaction.reaction_volume * 100:.2f}%\n\n"
             
             # 主底物所有参数
             result_text += f"主底物 ({main_name}) 所有参数:\n"
@@ -455,10 +488,6 @@ class ChemicalReactionGUI:
             result_text += f"反应参数:\n"
             result_text += f"  反应体积: {self.format_number_with_unit(reaction.reaction_volume, 'volume') if reaction.reaction_volume is not None else 'N/A'}\n"
             result_text += f"  投料比类型: {'摩尔比' if reaction.ration_type else '质量比'}"
-            if (reaction.substrate_main.storage_conc_volume + reaction.substrate_secondary.storage_conc_volume) > reaction.reaction_volume:
-                result_text += f"\n  母液浓度不够，无法满足反应需求！！！"
-            else:
-                result_text += f"\n  {main_name}的母液占总体积{reaction.substrate_main.storage_conc_volume / reaction.reaction_volume * 100:.2f}%, {secondary_name}的母液占总体积{reaction.substrate_secondary.storage_conc_volume / reaction.reaction_volume * 100:.2f}%"
             
             self.result_textbox.insert(tk.END, result_text)
             

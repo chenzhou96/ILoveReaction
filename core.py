@@ -74,6 +74,13 @@ def solve_system(known_vars):
         if all(vars[var] is not None for var in vars):
             break
 
+    if vars['d'] is None and vars['a1'] is not None and vars['a2'] is not None:
+        vars['d'] = vars['a1'] + vars['a2']
+        recursive_vars = vars.copy()
+        recursive_vars['m'] = m
+        recursive_vars['n'] = n
+        return solve_system(recursive_vars)
+
     return vars
 
 
@@ -92,7 +99,7 @@ if __name__ == '__main__':
     for k, v in result2.items():
         print(f"{k}: {v}")
     # 例3: 已知 m, n, a1, a2, b1, b2 (缺少 c 变量)
-    known3 = {'m': 2, 'n': 3, 'a1': 4, 'a2': 6, 'b1': 4, 'b2': 9, 'c1': 1}
+    known3 = {'m': 2, 'n': 3, 'a1': 4, 'c1': 10, 'c2': 15}
     result3 = solve_system(known3)
     print("\n例3结果:")
     for k, v in result3.items():

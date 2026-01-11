@@ -68,24 +68,24 @@ class Chemical:
             ):
         """
         :param unit_coefficient: 单位转换系数
-        :param storage_conc_molar: 存储液浓度(mmol/L)
-        :param storage_conc_mass: 存储液浓度(mg/mL)
+        :param storage_conc_molar: 母液浓度(mmol/L)
+        :param storage_conc_mass: 母液浓度(mg/mL)
         :param name: 物质名称
         :param molecular_weight: 分子量(Da)
-        :param storage_conc_volume: 存储液体积(mL)
-        :param final_conc_molar: 目标浓度(摩尔浓度, mmol/L)
-        :param final_conc_mass: 目标浓度(质量浓度, mg/mL)
+        :param storage_conc_volume: 母液体积(mL)
+        :param final_conc_molar: 实际反应浓度(摩尔浓度, mmol/L)
+        :param final_conc_mass: 实际反应浓度(质量浓度, mg/mL)
         :param reaction_ratio: 反应投料比
         """                                  
 
         # 互斥校验
         if storage_conc_molar is not None and storage_conc_mass is not None:
-            raise ValueError("只能提供存储液浓度(摩尔浓度或质量浓度)中的一个。")
+            raise ValueError("只能提供母液浓度(摩尔浓度或质量浓度)中的一个。")
         if storage_conc_molar is None and storage_conc_mass is None:
-            raise ValueError("必须提供存储液浓度(摩尔浓度或质量浓度)中的一个。")
+            raise ValueError("必须提供母液浓度(摩尔浓度或质量浓度)中的一个。")
 
         if final_conc_molar is not None and final_conc_mass is not None:
-            raise ValueError("只能提供目标浓度(摩尔浓度或质量浓度)中的一个。")
+            raise ValueError("只能提供实际反应浓度(摩尔浓度或质量浓度)中的一个。")
 
         self.unit_coefficient = unit_coefficient
         self.storage_conc_molar = storage_conc_molar
@@ -110,12 +110,22 @@ class Chemical:
                 self.final_conc_mass = self.conc_molar2mass(final_conc_molar)
         
     def conc_mass2molar(self, conc):
-        """计算存储液摩尔浓度"""
+        """计算母液摩尔浓度"""
         return (conc / self.molecular_weight) * 1000 # 转换为mmol/L
 
     def conc_molar2mass(self, conc):
-        """计算存储液质量浓度"""
+        """计算母液质量浓度"""
         return (conc * self.molecular_weight) / 1000 # 转换为mg/mL
+    
+    def output_test(self):
+        """输出前进行最后的校验和转换"""
+
+        if self.molecular_weight is not None:
+            if self.final_conc_mass is not None and  self.final_conc_molar is None:
+                self.final_conc_molar = self.conc_mass2molar(self.final_conc_mass)
+            if self.final_conc_molar is not None and  self.final_conc_mass is None:
+                self.final_conc_mass = self.conc_molar2mass(self.final_conc_molar)
+
 
 class Reaction:
     """表示一个化学反应"""
@@ -165,6 +175,8 @@ class Reaction:
                 self.substrate_main.reaction_ratio = results.get('c1')
                 self.substrate_secondary.reaction_ratio = results.get('c2')
                 self.reaction_volume = results.get('d')
+                self.substrate_main.output_test()
+                self.substrate_secondary.output_test()
         else:
             if substrate_main.storage_conc_mass == None or substrate_secondary.storage_conc_mass == None:
                 raise ValueError("已知数据无法计算")
@@ -187,6 +199,8 @@ class Reaction:
                 self.substrate_main.reaction_ratio = results.get('c1')
                 self.substrate_secondary.reaction_ratio = results.get('c2')
                 self.reaction_volume = results.get('d')
+                self.substrate_main.output_test()
+                self.substrate_secondary.output_test()
             
     def solve_system(self, known_vars):
         """
@@ -203,7 +217,7 @@ class Reaction:
         m = known_vars.get('m')
         n = known_vars.get('n')
         if m is None or n is None:
-            raise ValueError("常数 m 和 n 必须提供")
+            raise ValueError("母液浓度必须提供!!!")
 
         # 初始化所有变量
         vars = {'a1': None, 'a2': None, 'b1': None, 'b2': None, 'c1': None, 'c2': None, 'd': None}
@@ -212,7 +226,7 @@ class Reaction:
                 vars[key] = known_vars[key]
 
         # 定义推导规则
-        # 每个规则是: (所需已知变量列表, 目标变量, 计算函数)
+        # 每个规则是: (所需已知变量列表, 实际反应变量, 计算函数)
         rules = [
             (['a1', 'b1'], 'd', lambda v, m, n: m * v['a1'] / v['b1']),
             (['a2', 'b2'], 'd', lambda v, m, n: n * v['a2'] / v['b2']),
@@ -237,7 +251,7 @@ class Reaction:
             for condition_vars, target_var, compute in rules:
                 # 检查条件变量是否已知（不为 None）
                 if all(vars[var] is not None for var in condition_vars):
-                    # 检查目标变量是否未知
+                    # 检查实际反应变量是否未知
                     if vars[target_var] is None:
                         try:
                             val = compute(vars, m, n)
@@ -247,7 +261,7 @@ class Reaction:
                         vars[target_var] = val
                         changed = True
                     else:
-                        # 目标变量已知，检查一致性
+                        # 实际反应变量已知，检查一致性
                         try:
                             val = compute(vars, m, n)
                         except ZeroDivisionError:
@@ -255,11 +269,19 @@ class Reaction:
                         # 使用相对容差比较浮点数
                         if not math.isclose(vars[target_var], val, rel_tol=1e-9):
                             raise ValueError(
-                                f"不一致: {target_var} 已知为 {vars[target_var]}, "
-                                f"但根据条件 {condition_vars} 计算得到 {val}"
+                                f"当前约束条件无法计算一致的结果!!!"
+                                # f"不一致: {target_var} 已知为 {vars[target_var]}, "
+                                # f"但根据条件 {condition_vars} 计算得到 {val}"
                             )
             # 如果所有变量都已已知，退出循环
             if all(vars[var] is not None for var in vars):
                 break
+
+        if vars['d'] is None and vars['a1'] is not None and vars['a2'] is not None:
+            vars['d'] = vars['a1'] + vars['a2']
+            recursive_vars = vars.copy()
+            recursive_vars['m'] = m
+            recursive_vars['n'] = n
+            return self.solve_system(recursive_vars)
 
         return vars
